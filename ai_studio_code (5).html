@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sơ Đồ Phòng Thi</title>
+    <!-- Thư viện để xuất HTML thành ảnh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Thư viện SheetJS để đọc/ghi Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Thư viện FileSaver.js để lưu file -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2 {
+            color: #0056b3;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        .section:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input[type="number"],
+        .form-group input[type="text"],
+        .form-group input[type="file"],
+        .form-group textarea {
+            width: calc(100% - 22px); /* Adjust for padding and border */
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        .form-group input[type="file"] {
+            padding: 5px; /* Adjust padding for file input */
+        }
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap; /* Cho phép các nút xuống dòng */
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+            flex-grow: 1; /* Allow buttons to grow and fill space */
+            text-align: center;
+            min-width: 150px; /* Đảm bảo nút không quá nhỏ */
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-success:hover {
+            background-color: #218838;
+        }
+        .btn-info {
+            background-color: #17a2b8;
+            color: white;
+        }
+        .btn-info:hover {
+            background-color: #138496;
+        }
+        .seating-plan-container {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #e9f7ef;
+            border-radius: 8px;
+            border: 1px dashed #28a745;
+        }
+        .seating-plan-grid {
+            display: grid;
+            gap: 10px; /* Khoảng cách giữa các ghế */
+            padding: 10px;
+            background-color: #fff;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            overflow-x: auto; /* Cho phép cuộn ngang nếu sơ đồ quá rộng */
+        }
+        .seat {
+            width: 80px; /* Chiều rộng ghế */
+            height: 50px; /* Chiều cao ghế */
+            background-color: #f0f8ff;
+            border: 1px solid #a4c6e0;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            text-align: center;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.05);
+            transition: background-color 0.2s ease;
+        }
+        .seat.empty {
+            background-color: #f8f9fa;
+            border-color: #ccc;
+            color: #aaa;
+            font-weight: normal;
+        }
+        .seat:hover:not(.empty) {
+            background-color: #dbe9f7;
+        }
+        .room-info {
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #0056b3;
+        }
+        .error-message {
+            color: #dc3545;
+            margin-top: 10px;
+            font-weight: bold;
+            text-align: center;
+        }
+        /* Media Queries for responsiveness */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            .btn-group {
+                flex-direction: column;
+            }
+            .btn {
+                width: 100%;
+            }
+            .form-group input[type="number"],
+            .form-group input[type="text"],
+            .form-group input[type="file"],
+            .form-group textarea {
+                width: calc(100% - 20px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Tạo Sơ Đồ Phòng Thi</h1>
+
+        <div class="section">
+            <h2>1. Cấu Hình Phòng Thi</h2>
+            <div class="form-group">
+                <label for="roomName">Tên Phòng:</label>
+                <input type="text" id="roomName" value="Phòng A101" placeholder="Nhập tên phòng thi...">
+            </div>
+            <div class="form-group">
+                <label for="rows">Số Hàng Ghế:</label>
+                <input type="number" id="rows" min="1" value="5">
+            </div>
+            <div class="form-group">
+                <label for="cols">Số Cột Ghế:</label>
+                <input type="number" id="cols" min="1" value="6">
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. Danh Sách Thí Sinh</h2>
+            <div class="form-group">
+                <label for="studentSBDs">Nhập Số Báo Danh (mỗi SBD một dòng) HOẶC nhập từ Excel:</label>
+                <textarea id="studentSBDs" placeholder="SBD001
+SBD002
+SBD003
+...
+SBD030"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="excelFileInput">Nhập từ File Excel (.xlsx, .xls):</label>
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls" onchange="importStudentsFromExcel(event)">
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="generateSeatingPlan('sbd')">Tạo Sơ Đồ (Theo SBD)</button>
+                <button class="btn btn-secondary" onclick="generateSeatingPlan('random')">Tạo Sơ Đồ (Ngẫu Nhiên)</button>
+            </div>
+            <div id="errorMessage" class="error-message"></div>
+        </div>
+
+        <div class="seating-plan-container" id="seatingPlanContainer" style="display: none;">
+            <h2 class="room-info" id="currentRoomInfo"></h2>
+            <div class="seating-plan-grid" id="seatingPlanGrid">
+                <!-- Sơ đồ sẽ được tạo ra ở đây -->
+            </div>
+            <div class="btn-group" style="margin-top: 20px;">
+                <button class="btn btn-success" onclick="exportSeatingPlanAsImage()">Xuất Sơ Đồ Ra Ảnh (.png)</button>
+                <button class="btn btn-info" onclick="exportSeatingPlanToExcel()">Xuất Sơ Đồ Ra Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSeatingPlan = []; // Lưu trữ sơ đồ hiện tại
+        let currentRoomInfoText = ""; // Lưu trữ thông tin phòng hiện tại
+
+        function getStudentsFromInput() {
+            const sbdText = document.getElementById('studentSBDs').value.trim();
+            if (!sbdText) return [];
+            // Tách các SBD theo dòng, lọc bỏ dòng trống và loại bỏ khoảng trắng thừa
+            return sbdText.split('\n')
+                          .map(sbd => sbd.trim())
+                          .filter(sbd => sbd !== '')
+                          .sort(); // Sắp xếp ban đầu để đảm bảo consistency
+        }
+
+        async function importStudentsFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+
+                // Lấy tất cả dữ liệu sheet, bao gồm cả tiêu đề
+                // {header: 1} để giữ nguyên các hàng dưới dạng mảng (row-wise)
+                const excelData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+                let sbdList = [];
+                let sbdColIndex = -1;
+                let headerRowIndex = -1; // Index của hàng chứa tiêu đề (nếu có)
+
+                // Danh sách các từ khóa có thể dùng để nhận diện cột SBD (có thể tùy chỉnh)
+                const sbdKeywords = ['sbd', 'số báo danh', 'masv', 'mã sinh viên', 'student id', 'id thí sinh'];
+
+                // Bước 1: Tìm hàng tiêu đề và cột SBD
+                if (excelData.length > 0) {
+                    // Cố gắng tìm tiêu đề trong 3 hàng đầu tiên
+                    for (let r = 0; r < Math.min(excelData.length, 3); r++) {
+                        const row = excelData[r];
+                        if (row && row.length > 0) {
+                            for (let c = 0; c < row.length; c++) {
+                                const cellValue = String(row[c]).toLowerCase().trim();
+                                if (sbdKeywords.some(keyword => cellValue.includes(keyword))) {
+                                    sbdColIndex = c;
+                                    headerRowIndex = r;
+                                    break;
+                                }
+                            }
+                        }
+                        if (sbdColIndex !== -1) break; // Đã tìm thấy cột SBD, thoát vòng lặp hàng
+                    }
+                }
+
+                // Nếu không tìm thấy cột SBD bằng từ khóa, mặc định lấy cột đầu tiên
+                if (sbdColIndex === -1) {
+                    sbdColIndex = 0;
+                    document.getElementById('errorMessage').textContent = 'Không tìm thấy cột SBD có tiêu đề rõ ràng. Mặc định lấy cột đầu tiên (A).';
+                    // Nếu lấy cột đầu tiên, giả định hàng đầu tiên có thể là dữ liệu chứ không phải tiêu đề
+                    headerRowIndex = -1; // Đặt lại để bắt đầu đọc từ đầu
+                } else {
+                    document.getElementById('errorMessage').textContent = `Đã tìm thấy cột SBD ở cột ${String.fromCharCode(65 + sbdColIndex)}.`;
+                }
+
+
+                // Bước 2: Trích xuất SBD từ cột đã tìm được
+                const startDataRow = (headerRowIndex !== -1) ? headerRowIndex + 1 : 0; // Bắt đầu đọc dữ liệu sau hàng tiêu đề
+
+                for (let i = startDataRow; i < excelData.length; i++) {
+                    if (excelData[i] && excelData[i][sbdColIndex] !== undefined && excelData[i][sbdColIndex] !== null) {
+                        const sbd = String(excelData[i][sbdColIndex]).trim();
+                        if (sbd !== '') { // Chỉ thêm SBD không rỗng
+                            sbdList.push(sbd);
+                        }
+                    }
+                }
+                
+                // Lọc các SBD trùng lặp
+                sbdList = Array.from(new Set(sbdList));
+                sbdList.sort(); // Sắp xếp lại
+
+                document.getElementById('studentSBDs').value = sbdList.join('\n');
+                document.getElementById('errorMessage').textContent += ` Đã nhập ${sbdList.length} SBD từ Excel.`;
+            };
+            reader.onerror = function(error) {
+                document.getElementById('errorMessage').textContent = 'Lỗi khi đọc file Excel: ' + error.message;
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function generateSeatingPlan(method) {
+            const roomName = document.getElementById('roomName').value || 'Phòng Thi Mặc Định';
+            const rows = parseInt(document.getElementById('rows').value);
+            const cols = parseInt(document.getElementById('cols').value);
+            const students = getStudentsFromInput();
+            const totalSeats = rows * cols;
+            const errorMessageDiv = document.getElementById('errorMessage');
+
+            errorMessageDiv.textContent = ''; // Xóa thông báo lỗi cũ
+
+            if (isNaN(rows) || isNaN(cols) || rows <= 0 || cols <= 0) {
+                errorMessageDiv.textContent = 'Vui lòng nhập số hàng và số cột hợp lệ.';
+                return;
+            }
+
+            if (students.length === 0) {
+                errorMessageDiv.textContent = 'Vui lòng nhập danh sách số báo danh.';
+                return;
+            }
+
+            if (students.length > totalSeats) {
+                errorMessageDiv.textContent = `Số lượng thí sinh (${students.length}) vượt quá số ghế trống (${totalSeats}).`;
+                return;
+            }
+
+            // Khởi tạo sơ đồ rỗng
+            let seatingMap = Array(rows).fill(null).map(() => Array(cols).fill(null));
+            let studentListForAssignment = [...students]; // Tạo bản sao để tránh thay đổi mảng gốc
+
+            if (method === 'sbd') {
+                let studentIndex = 0;
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        if (studentIndex < studentListForAssignment.length) {
+                            seatingMap[r][c] = studentListForAssignment[studentIndex];
+                            studentIndex++;
+                        } else {
+                            break; 
+                        }
+                    }
+                    if (studentIndex >= studentListForAssignment.length) break;
+                }
+            } else if (method === 'random') {
+                for (let i = studentListForAssignment.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [studentListForAssignment[i], studentListForAssignment[j]] = [studentListForAssignment[j], studentListForAssignment[i]];
+                }
+
+                let studentIndex = 0;
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        if (studentIndex < studentListForAssignment.length) {
+                            seatingMap[r][c] = studentListForAssignment[studentIndex];
+                            studentIndex++;
+                        } else {
+                            break; 
+                        }
+                    }
+                    if (studentIndex >= studentListForAssignment.length) break;
+                }
+            }
+
+            currentSeatingPlan = seatingMap; // Lưu sơ đồ hiện tại
+            currentRoomInfoText = `${roomName} (${rows}x${cols}) - Sắp xếp ${method === 'sbd' ? 'Theo SBD' : 'Ngẫu Nhiên'}`;
+            renderSeatingPlan(rows, cols, seatingMap);
+        }
+
+        function renderSeatingPlan(rows, cols, seatingMap) {
+            const gridContainer = document.getElementById('seatingPlanGrid');
+            const seatingPlanContainer = document.getElementById('seatingPlanContainer');
+            const currentRoomInfo = document.getElementById('currentRoomInfo');
+
+            gridContainer.innerHTML = ''; // Xóa sơ đồ cũ
+            gridContainer.style.gridTemplateColumns = `repeat(${cols}, auto)`; // Thiết lập cột cho CSS Grid
+
+            currentRoomInfo.textContent = currentRoomInfoText;
+            seatingPlanContainer.style.display = 'block'; // Hiển thị khung sơ đồ
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const seatDiv = document.createElement('div');
+                    seatDiv.classList.add('seat');
+                    const studentSBD = seatingMap[r][c];
+                    if (studentSBD) {
+                        seatDiv.textContent = studentSBD;
+                    } else {
+                        seatDiv.textContent = 'Trống';
+                        seatDiv.classList.add('empty');
+                    }
+                    gridContainer.appendChild(seatDiv);
+                }
+            }
+        }
+
+        function exportSeatingPlanAsImage() {
+            const element = document.getElementById('seatingPlanContainer');
+            const roomName = document.getElementById('roomName').value || 'Sơ Đồ Phòng Thi';
+            
+            html2canvas(element, {
+                scale: 2,
+                logging: false,
+                useCORS: true
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${roomName}_SơĐồThi_${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }).catch(error => {
+                alert('Có lỗi xảy ra khi xuất ảnh: ' + error.message);
+                console.error('Lỗi khi xuất ảnh:', error);
+            });
+        }
+
+        function exportSeatingPlanToExcel() {
+            if (currentSeatingPlan.length === 0) {
+                alert('Chưa có sơ đồ nào được tạo để xuất Excel.');
+                return;
+            }
+
+            const roomName = document.getElementById('roomName').value || 'Phòng Thi';
+            const ws_name = "Sơ Đồ Phòng " + roomName;
+
+            // Thêm tiêu đề hàng cho file Excel xuất ra
+            // Ví dụ: "Hàng 1", "Hàng 2", ... và "Cột A", "Cột B", ...
+            const cols = currentSeatingPlan[0].length;
+            const headers = ['Hàng\\Cột']; // Ô đầu tiên
+            for (let c = 0; c < cols; c++) {
+                headers.push(`Cột ${String.fromCharCode(65 + c)}`);
+            }
+
+            // Chuyển đổi sơ đồ từ mảng 2 chiều thành định dạng tương thích với SheetJS, thêm tiêu đề hàng
+            const excelData = [headers]; // Thêm hàng tiêu đề cột
+            for (let r = 0; r < currentSeatingPlan.length; r++) {
+                const rowData = [`Hàng ${r + 1}`]; // Tiêu đề hàng
+                for (let c = 0; c < cols; c++) {
+                    rowData.push(currentSeatingPlan[r][c] || 'Trống'); // Thay thế null bằng 'Trống'
+                }
+                excelData.push(rowData);
+            }
+
+            /* Tạo workbook mới và thêm worksheet */
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(excelData);
+            
+            // Tự động điều chỉnh độ rộng cột để nội dung vừa vặn
+            const wscols = excelData[0].map((_, i) => ({
+                wch: Math.max(...excelData.map(r => String(r[i] || '').length)) + 2 // +2 padding
+            }));
+            ws['!cols'] = wscols;
+
+            XLSX.utils.book_append_sheet(wb, ws, ws_name);
+
+            /* Ghi file */
+            const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+            saveAs(new Blob([wbout], {type:"application/octet-stream"}), `${roomName}_SơĐồThi_${Date.now()}.xlsx`);
+            alert('Đã xuất sơ đồ ra file Excel thành công!');
+        }
+    </script>
+</body>
+</html>
